@@ -142,7 +142,7 @@ pub fn init(
                 .app_data(validate_query_config)
                 .app_data(validate_json_config)
                 .app_data(TempFileConfig::default().directory(&upload_dir))
-                .app_data(MultipartFormConfig::default().total_limit(usize::MAX))
+                .app_data(MultipartFormConfig::default().total_limit(settings.service.max_request_size_mb * 1024 * 1024))
                 .app_data(service_config.clone())
                 .app_data(audit_config_data.clone())
                 .service(index)

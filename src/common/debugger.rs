@@ -12,6 +12,7 @@ pub struct PyroscopeConfig {
     pub url: String,
     pub identifier: String,
     pub user: Option<String>,
+    #[serde(skip_serializing)]
     pub password: Option<String>,
     pub sampling_rate: Option<u32>,
 }

@@ -526,8 +526,9 @@ mod tests {
     use validator::Validate;
 
     use crate::grpc::qdrant::{
-        CreateCollection, CreateFieldIndexCollection, GeoLineString, GeoPoint, GeoPolygon,
-        SearchPoints, UpdateCollection,
+        CreateCollection, CreateFieldIndexCollection, CreateShardKey, FieldCondition,
+        GeoLineString, GeoPoint, GeoPolygon, Match, MoveShard, Range, ReplicatePoints,
+        SearchPoints, ShardKey, UpdateCollection,
     };
 
     #[test]
@@ -733,5 +734,134 @@ mod tests {
             good_polygon.validate().is_ok(),
             "good polygon should not error on validation"
         );
+    }
+
+    #[test]
+    fn test_create_shard_key_zero_replication_factor() {
+        let request = CreateShardKey {
+            replication_factor: Some(0),
+            ..Default::default()
+        };
+        assert!(request.validate().is_err());
+    }
+
+    #[test]
+    fn test_create_shard_key_zero_shards_number() {
+        let request = CreateShardKey {
+            shards_number: Some(0),
+            ..Default::default()
+        };
+        assert!(request.validate().is_err());
+    }
+
+    #[test]
+    fn test_create_shard_key_valid() {
+        let request = CreateShardKey {
+            replication_factor: Some(3),
+            shards_number: Some(2),
+            ..Default::default()
+        };
+        assert!(request.validate().is_ok());
+    }
+
+    #[test]
+    fn test_create_shard_key_none_fields_valid() {
+        let request = CreateShardKey::default();
+        assert!(request.validate().is_ok());
+    }
+
+    #[test]
+    fn test_move_shard_same_peer() {
+        let request = MoveShard {
+            shard_id: 1,
+            from_peer_id: 10,
+            to_peer_id: 10,
+            to_shard_id: None,
+            ..Default::default()
+        };
+        assert!(request.validate().is_err());
+    }
+
+    #[test]
+    fn test_move_shard_different_peers() {
+        let request = MoveShard {
+            shard_id: 1,
+            from_peer_id: 10,
+            to_peer_id: 20,
+            to_shard_id: None,
+            ..Default::default()
+        };
+        assert!(request.validate().is_ok());
+    }
+
+    #[test]
+    fn test_move_shard_same_peer_different_shard_ids() {
+        let request = MoveShard {
+            shard_id: 1,
+            from_peer_id: 10,
+            to_peer_id: 10,
+            to_shard_id: Some(2),
+            ..Default::default()
+        };
+        assert!(request.validate().is_ok());
+    }
+
+    #[test]
+    fn test_replicate_points_same_shard_key_fails() {
+        let shard_key = Some(ShardKey {
+            key: Some(crate::grpc::qdrant::shard_key::Key::Keyword("k".into())),
+        });
+        let request = ReplicatePoints {
+            from_shard_key: shard_key.clone(),
+            to_shard_key: shard_key,
+            filter: None,
+        };
+        assert!(request.validate().is_err());
+    }
+
+    #[test]
+    fn test_replicate_points_different_shard_key_ok() {
+        let request = ReplicatePoints {
+            from_shard_key: Some(ShardKey {
+                key: Some(crate::grpc::qdrant::shard_key::Key::Keyword("a".into())),
+            }),
+            to_shard_key: Some(ShardKey {
+                key: Some(crate::grpc::qdrant::shard_key::Key::Keyword("b".into())),
+            }),
+            filter: None,
+        };
+        assert!(request.validate().is_ok());
+    }
+
+    #[test]
+    fn test_field_condition_all_none_fails() {
+        let fc = FieldCondition {
+            key: "test".into(),
+            ..Default::default()
+        };
+        assert!(fc.validate().is_err());
+    }
+
+    #[test]
+    fn test_field_condition_with_match_ok() {
+        let fc = FieldCondition {
+            key: "test".into(),
+            r#match: Some(Match::default()),
+            ..Default::default()
+        };
+        assert!(fc.validate().is_ok());
+    }
+
+    #[test]
+    fn test_field_condition_with_range_ok() {
+        let fc = FieldCondition {
+            key: "price".into(),
+            range: Some(Range {
+                gte: Some(1.0),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert!(fc.validate().is_ok());
     }
 }

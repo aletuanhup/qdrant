@@ -173,3 +173,101 @@ where
 
     posting_list
 }
+
+#[test]
+fn test_empty_posting_list() {
+    let builder: PostingBuilder<()> = PostingBuilder::new();
+    let list = builder.build();
+    assert!(list.is_empty());
+    assert_eq!(list.len(), 0);
+    assert_eq!(list.iter().count(), 0);
+}
+
+#[test]
+fn test_single_element_posting_list() {
+    let mut builder = PostingBuilder::new();
+    builder.add_id(42);
+    let list = builder.build();
+    assert!(!list.is_empty());
+    assert_eq!(list.len(), 1);
+
+    let elements: Vec<_> = list.iter().collect();
+    assert_eq!(elements.len(), 1);
+    assert_eq!(elements[0].id, 42);
+}
+
+#[test]
+fn test_posting_list_from_iterator() {
+    let data: Vec<(u32, ())> = vec![(5, ()), (2, ()), (8, ()), (1, ())];
+    let list: PostingList<()> = data.into_iter().collect();
+    assert_eq!(list.len(), 4);
+
+    let ids: Vec<u32> = list.iter().map(|e| e.id).collect();
+    assert_eq!(ids, vec![1, 2, 5, 8]);
+}
+
+#[test]
+fn test_posting_list_with_u64_values() {
+    let mut builder = PostingBuilder::new();
+    builder.add(10, 100u64);
+    builder.add(5, 50u64);
+    builder.add(20, 200u64);
+    let list = builder.build();
+    assert_eq!(list.len(), 3);
+
+    let elements: Vec<_> = list.iter().collect();
+    assert_eq!(elements[0].id, 5);
+    assert_eq!(elements[0].value, 50u64);
+    assert_eq!(elements[1].id, 10);
+    assert_eq!(elements[1].value, 100u64);
+    assert_eq!(elements[2].id, 20);
+    assert_eq!(elements[2].value, 200u64);
+}
+
+#[test]
+fn test_posting_list_view_round_trip() {
+    let mut builder = PostingBuilder::new();
+    for i in 0..300u32 {
+        builder.add_id(i * 3);
+    }
+    let original = builder.build();
+    let view = original.view();
+    let cloned = view.to_owned();
+
+    assert_eq!(original.len(), cloned.len());
+    let orig_ids: Vec<u32> = original.iter().map(|e| e.id).collect();
+    let clone_ids: Vec<u32> = cloned.iter().map(|e| e.id).collect();
+    assert_eq!(orig_ids, clone_ids);
+}
+
+#[test]
+fn test_visitor_contains() {
+    let mut builder = PostingBuilder::new();
+    let ids = [1u32, 5, 10, 50, 100, 500];
+    for &id in &ids {
+        builder.add_id(id);
+    }
+    let list = builder.build();
+    let mut visitor = list.visitor();
+
+    for &id in &ids {
+        assert!(visitor.contains(id), "should contain {id}");
+    }
+    assert!(!visitor.contains(0));
+    assert!(!visitor.contains(2));
+    assert!(!visitor.contains(999));
+}
+
+#[test]
+fn test_posting_list_sorted_output() {
+    let mut builder = PostingBuilder::new();
+    // Insert in reverse order
+    for i in (0..50u32).rev() {
+        builder.add_id(i);
+    }
+    let list = builder.build();
+    let ids: Vec<u32> = list.iter().map(|e| e.id).collect();
+    let mut sorted = ids.clone();
+    sorted.sort();
+    assert_eq!(ids, sorted);
+}

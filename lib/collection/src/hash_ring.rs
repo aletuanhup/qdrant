@@ -387,4 +387,162 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn test_hash_ring_add_remove() {
+        let mut ring = HashRing::fair(100);
+        assert!(ring.is_empty());
+        assert_eq!(ring.len(), 0);
+
+        assert!(ring.add(1));
+        assert_eq!(ring.len(), 1);
+        assert!(ring.contains(&1));
+
+        // duplicate add returns false
+        assert!(!ring.add(1));
+        assert_eq!(ring.len(), 1);
+
+        assert!(ring.add(2));
+        assert_eq!(ring.len(), 2);
+
+        assert!(ring.remove(&1));
+        assert_eq!(ring.len(), 1);
+        assert!(!ring.contains(&1));
+        assert!(ring.contains(&2));
+
+        // duplicate remove returns false
+        assert!(!ring.remove(&1));
+    }
+
+    #[test]
+    fn test_hash_ring_raw() {
+        let mut ring = HashRing::raw();
+        assert!(ring.is_empty());
+
+        ring.add(10);
+        ring.add(20);
+        assert_eq!(ring.len(), 2);
+
+        for i in 0..50 {
+            let shard = ring.get(&i);
+            assert!(shard.is_some());
+            assert!([10, 20].contains(shard.unwrap()));
+        }
+    }
+
+    #[test]
+    fn test_hash_ring_router_single() {
+        let mut router: HashRingRouter<u32> = HashRingRouter::single();
+        assert!(!router.is_resharding());
+        assert!(router.is_empty());
+
+        router.add(1);
+        router.add(2);
+        assert!(!router.is_empty());
+        assert_eq!(router.nodes().len(), 2);
+    }
+
+    #[test]
+    fn test_hash_ring_router_resharding_up_lifecycle() {
+        let mut router: HashRingRouter<u32> = HashRingRouter::single();
+        router.add(1);
+        router.add(2);
+
+        // Start resharding up: add shard 3 to the new ring
+        router.start_resharding(3, ReshardingDirection::Up);
+        assert!(router.is_resharding());
+
+        // Commit resharding
+        assert!(router.commit_resharding());
+        assert!(!router.is_resharding());
+        assert!(router.nodes().contains(&3));
+    }
+
+    #[test]
+    fn test_hash_ring_router_resharding_down_lifecycle() {
+        let mut router: HashRingRouter<u32> = HashRingRouter::single();
+        router.add(1);
+        router.add(2);
+        router.add(3);
+
+        // Start resharding down: remove shard 3
+        router.start_resharding(3, ReshardingDirection::Down);
+        assert!(router.is_resharding());
+
+        // Commit: new ring becomes active, shard 3 removed
+        assert!(router.commit_resharding());
+        assert!(!router.is_resharding());
+        assert!(!router.nodes().contains(&3));
+    }
+
+    #[test]
+    fn test_hash_ring_router_abort_resharding_up() {
+        let mut router: HashRingRouter<u32> = HashRingRouter::single();
+        router.add(1);
+        router.add(2);
+
+        router.start_resharding(3, ReshardingDirection::Up);
+        assert!(router.is_resharding());
+
+        // Abort reverts back to single mode (shard 3 removed from both)
+        let reverted = router.abort_resharding(3, ReshardingDirection::Up);
+        assert!(reverted);
+        assert!(!router.is_resharding());
+        assert!(!router.nodes().contains(&3));
+    }
+
+    #[test]
+    fn test_hash_ring_router_commit_without_resharding() {
+        let mut router: HashRingRouter<u32> = HashRingRouter::single();
+        router.add(1);
+        // commit on a non-resharding router returns false
+        assert!(!router.commit_resharding());
+    }
+
+    #[test]
+    fn test_hash_ring_router_get_returns_shards() {
+        let mut router: HashRingRouter<u32> = HashRingRouter::single();
+        router.add(1);
+        router.add(2);
+
+        for key in 0u32..100 {
+            let shards = router.get(&key);
+            assert!(!shards.is_empty());
+            for &s in &shards {
+                assert!([1, 2].contains(&s));
+            }
+        }
+    }
+
+    #[test]
+    fn test_hash_ring_router_resharding_get_returns_both_rings() {
+        let mut router: HashRingRouter<u32> = HashRingRouter::single();
+        router.add(1);
+        router.add(2);
+
+        router.start_resharding(3, ReshardingDirection::Up);
+
+        // During resharding, keys may route to shards from both old and new rings
+        for key in 0u32..100 {
+            let shards = router.get(&key);
+            assert!(!shards.is_empty());
+            for &s in &shards {
+                assert!([1, 2, 3].contains(&s));
+            }
+        }
+    }
+
+    #[test]
+    fn test_hash_ring_filter() {
+        let mut ring = HashRing::fair(100);
+        ring.add(1u32);
+        ring.add(2u32);
+        ring.add(3u32);
+
+        let filter = HashRingFilter::new(ring, 1);
+        let estimation = filter.estimate_cardinality(300);
+        assert_eq!(estimation.exp, 100); // 300/3
+        assert_eq!(estimation.min, 0);
+        assert_eq!(estimation.max, 300);
+    }
 }

@@ -8,6 +8,7 @@ use common::progress_tracker::ProgressTracker;
 #[cfg(any(test, feature = "testing"))]
 use itertools::Itertools;
 use parking_lot::{Mutex, RwLock};
+use segment::common::BYTES_IN_KB;
 use segment::common::operation_error::{OperationError, OperationResult};
 use segment::common::operation_time_statistics::OperationDurationsAggregator;
 use segment::entry::ReadSegmentEntry;
@@ -25,8 +26,6 @@ use crate::operations::optimization::OptimizerThresholds;
 use crate::optimize::{OptimizationPaths, OptimizationStrategy, execute_optimization};
 use crate::segment_holder::locked::LockedSegmentHolder;
 use crate::segment_holder::{SegmentHolder, SegmentId};
-
-const BYTES_IN_KB: usize = 1024;
 
 /// Resolves per-vector HNSW max_indexing_threads (0 = auto) and returns the actual thread count.
 pub fn max_num_indexing_threads(segment_optimizer_config: &SegmentOptimizerConfig) -> usize {
@@ -449,3 +448,46 @@ pub fn plan_optimizations(
         .filter_map(|(optimizer, segments)| Some((optimizer?, segments)))
         .collect()
 }
+
+/// Implements the common boilerplate trait methods of [`SegmentOptimizer`] that are identical
+/// across all optimizer types.
+///
+/// Expects the implementing struct to have fields:
+/// - `segments_path: PathBuf`
+/// - `temp_path: PathBuf`
+/// - `segment_optimizer_config: SegmentOptimizerConfig`
+/// - `hnsw_global_config: HnswGlobalConfig`
+/// - `thresholds_config: OptimizerThresholds`
+/// - `telemetry_durations_aggregator: Arc<Mutex<OperationDurationsAggregator>>`
+macro_rules! impl_common_optimizer_methods {
+    () => {
+        fn segments_path(&self) -> &std::path::Path {
+            self.segments_path.as_path()
+        }
+
+        fn temp_path(&self) -> &std::path::Path {
+            self.temp_path.as_path()
+        }
+
+        fn segment_optimizer_config(&self) -> &SegmentOptimizerConfig {
+            &self.segment_optimizer_config
+        }
+
+        fn hnsw_global_config(&self) -> &segment::types::HnswGlobalConfig {
+            &self.hnsw_global_config
+        }
+
+        fn threshold_config(&self) -> &crate::operations::optimization::OptimizerThresholds {
+            &self.thresholds_config
+        }
+
+        fn get_telemetry_counter(
+            &self,
+        ) -> &parking_lot::Mutex<segment::common::operation_time_statistics::OperationDurationsAggregator>
+        {
+            &self.telemetry_durations_aggregator
+        }
+    };
+}
+
+pub(crate) use impl_common_optimizer_methods;

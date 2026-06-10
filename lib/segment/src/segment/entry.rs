@@ -10,10 +10,10 @@ use common::types::{DeferredBehavior, TelemetryDetail};
 use uuid::Uuid;
 
 use super::Segment;
-use crate::common::operation_error::{OperationError, OperationResult, SegmentFailedState};
-use crate::common::{
-    Flusher, check_named_vectors, check_query_vectors, check_stopped, check_vector_name,
+use crate::common::operation_error::{
+    OperationError, OperationResult, SegmentFailedState, check_process_stopped,
 };
+use crate::common::{Flusher, check_named_vectors, check_query_vectors, check_vector_name};
 use crate::data_types::build_index_result::BuildFieldIndexResult;
 use crate::data_types::facets::{FacetParams, FacetValue};
 use crate::data_types::named_vectors::NamedVectors;
@@ -84,7 +84,7 @@ impl ReadSegmentEntry for Segment {
             &vector_query_context,
         )?;
 
-        check_stopped(&vector_query_context.is_stopped())?;
+        check_process_stopped(&vector_query_context.is_stopped())?;
 
         let hw_counter = vector_query_context.hardware_counter();
 

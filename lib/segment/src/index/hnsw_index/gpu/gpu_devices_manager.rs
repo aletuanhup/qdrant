@@ -4,7 +4,7 @@ use std::sync::atomic::AtomicBool;
 use itertools::Itertools;
 use parking_lot::{Mutex, MutexGuard};
 
-use crate::common::check_stopped;
+use crate::common::operation_error::check_process_stopped;
 use crate::common::operation_error::OperationResult;
 
 /// Simple non-invasive permits to use GPU devices.
@@ -135,7 +135,7 @@ impl GpuDevicesMaganer {
                 return Ok(None);
             }
 
-            check_stopped(stopped)?;
+            check_process_stopped(stopped)?;
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
     }

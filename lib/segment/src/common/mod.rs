@@ -19,8 +19,6 @@ pub mod utils;
 pub mod validate_snapshot_archive;
 pub mod vector_utils;
 
-use std::sync::atomic::AtomicBool;
-
 use crate::common::operation_error::{OperationError, OperationResult};
 use crate::data_types::named_vectors::NamedVectors;
 use crate::data_types::vectors::{QueryVector, VectorRef};
@@ -234,15 +232,6 @@ fn check_sparse_vector_against_config(
         VectorRef::Sparse(_vector) => Ok(()), // TODO(sparse) check vector by config
         VectorRef::MultiDense(_) => Err(OperationError::WrongMulti),
     }
-}
-
-pub fn check_stopped(is_stopped: &AtomicBool) -> OperationResult<()> {
-    if is_stopped.load(std::sync::atomic::Ordering::Relaxed) {
-        return Err(OperationError::Cancelled {
-            description: "Operation is stopped externally".to_string(),
-        });
-    }
-    Ok(())
 }
 
 pub const BYTES_IN_KB: usize = 1024;

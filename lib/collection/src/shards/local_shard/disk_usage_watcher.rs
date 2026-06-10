@@ -45,7 +45,11 @@ impl DiskUsageWatcher {
         match watcher.is_disk_full().await {
             Ok(Some(_)) => {} // do nothing
             Ok(None) => watcher.disabled = true,
-            Err(_) => {
+            Err(err) => {
+                log::warn!(
+                    "Failed initial disk usage check for {}, disabling watcher: {err}",
+                    watcher.disk_path.display(),
+                );
                 watcher.disabled = true;
             }
         };

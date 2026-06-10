@@ -317,7 +317,13 @@ impl Task {
         for collection_pass in &collections {
             let state = match self.toc.get_collection(collection_pass).await {
                 Ok(collection) => collection.state().await,
-                Err(_) => continue,
+                Err(err) => {
+                    log::warn!(
+                        "Failed to get collection {} for health check: {err}",
+                        collection_pass.name(),
+                    );
+                    continue;
+                }
             };
 
             for (&shard, info) in state.shards.iter() {

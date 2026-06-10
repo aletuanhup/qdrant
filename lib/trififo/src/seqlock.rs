@@ -316,4 +316,77 @@ mod tests {
         assert_impl_all!(usize: SeqLockSafe);
         assert_impl_all!(SeqLockReader<usize>: Sync, Send);
     }
+
+    #[test]
+    fn test_single_thread_read_initial_value() {
+        let (reader, _writer) = SeqLock::new_reader_writer(42usize);
+        let val = reader.read(|v| *v);
+        assert_eq!(val, 42);
+    }
+
+    #[test]
+    fn test_single_thread_write_then_read() {
+        let (reader, mut writer) = SeqLock::new_reader_writer(0usize);
+        writer.write(|v| *v = 100);
+        let val = reader.read(|v| *v);
+        assert_eq!(val, 100);
+    }
+
+    #[test]
+    fn test_writer_read() {
+        let (_reader, mut writer) = SeqLock::new_reader_writer(10usize);
+        let val = writer.read(|v| *v);
+        assert_eq!(val, 10);
+
+        writer.write(|v| *v = 20);
+        let val = writer.read(|v| *v);
+        assert_eq!(val, 20);
+    }
+
+    #[test]
+    fn test_multiple_writes() {
+        let (reader, mut writer) = SeqLock::new_reader_writer(Pair { a: 0, b: 0 });
+        for i in 1..=50 {
+            writer.write(|p| {
+                p.a = i;
+                p.b = i;
+            });
+        }
+        let (a, b) = reader.read(|p| (p.a, p.b));
+        assert_eq!(a, 50);
+        assert_eq!(b, 50);
+    }
+
+    #[test]
+    fn test_reader_clone() {
+        let (reader, mut writer) = SeqLock::new_reader_writer(7usize);
+        let reader2 = reader.clone();
+
+        writer.write(|v| *v = 42);
+
+        assert_eq!(reader.read(|v| *v), 42);
+        assert_eq!(reader2.read(|v| *v), 42);
+    }
+
+    #[test]
+    fn test_read_returns_closure_result() {
+        let (reader, _writer) = SeqLock::new_reader_writer(Pair { a: 3, b: 7 });
+        let sum = reader.read(|p| p.a + p.b);
+        assert_eq!(sum, 10);
+    }
+
+    #[test]
+    fn test_two_thread_write_read() {
+        let (reader, mut writer) = SeqLock::new_reader_writer(0usize);
+
+        let handle = thread::spawn(move || {
+            for i in 1..=100 {
+                writer.write(|v| *v = i);
+            }
+        });
+
+        handle.join().unwrap();
+        let final_val = reader.read(|v| *v);
+        assert_eq!(final_val, 100);
+    }
 }

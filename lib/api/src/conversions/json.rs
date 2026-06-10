@@ -236,4 +236,138 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(result.unwrap_err().code(), tonic::Code::InvalidArgument);
     }
+
+    #[test]
+    fn test_json_to_proto_null() {
+        let v = json_to_proto(serde_json::Value::Null);
+        assert_eq!(v.kind, Some(Kind::NullValue(0)));
+    }
+
+    #[test]
+    fn test_json_to_proto_bool() {
+        let v = json_to_proto(serde_json::Value::Bool(true));
+        assert_eq!(v.kind, Some(Kind::BoolValue(true)));
+
+        let v = json_to_proto(serde_json::Value::Bool(false));
+        assert_eq!(v.kind, Some(Kind::BoolValue(false)));
+    }
+
+    #[test]
+    fn test_json_to_proto_integer() {
+        let v = json_to_proto(serde_json::json!(42));
+        assert_eq!(v.kind, Some(Kind::IntegerValue(42)));
+    }
+
+    #[test]
+    fn test_json_to_proto_negative_integer() {
+        let v = json_to_proto(serde_json::json!(-7));
+        assert_eq!(v.kind, Some(Kind::IntegerValue(-7)));
+    }
+
+    #[test]
+    fn test_json_to_proto_float() {
+        let v = json_to_proto(serde_json::json!(3.14));
+        assert_eq!(v.kind, Some(Kind::DoubleValue(3.14)));
+    }
+
+    #[test]
+    fn test_json_to_proto_string() {
+        let v = json_to_proto(serde_json::json!("hello"));
+        assert_eq!(v.kind, Some(Kind::StringValue("hello".into())));
+    }
+
+    #[test]
+    fn test_json_to_proto_empty_string() {
+        let v = json_to_proto(serde_json::json!(""));
+        assert_eq!(v.kind, Some(Kind::StringValue("".into())));
+    }
+
+    #[test]
+    fn test_json_to_proto_empty_array() {
+        let v = json_to_proto(serde_json::json!([]));
+        assert_eq!(v.kind, Some(Kind::ListValue(ListValue { values: vec![] })));
+    }
+
+    #[test]
+    fn test_json_to_proto_empty_object() {
+        let v = json_to_proto(serde_json::json!({}));
+        assert_eq!(
+            v.kind,
+            Some(Kind::StructValue(Struct {
+                fields: HashMap::new()
+            }))
+        );
+    }
+
+    #[test]
+    fn test_proto_to_json_none_kind() {
+        let v = Value { kind: None };
+        let result = proto_to_json(v).unwrap();
+        assert_eq!(result, serde_json::Value::default());
+    }
+
+    #[test]
+    fn test_proto_to_json_null() {
+        let v = Value {
+            kind: Some(Kind::NullValue(0)),
+        };
+        assert_eq!(proto_to_json(v).unwrap(), serde_json::Value::Null);
+    }
+
+    #[test]
+    fn test_proto_to_json_bool() {
+        let v = Value {
+            kind: Some(Kind::BoolValue(true)),
+        };
+        assert_eq!(proto_to_json(v).unwrap(), serde_json::json!(true));
+    }
+
+    #[test]
+    fn test_proto_to_json_integer() {
+        let v = Value {
+            kind: Some(Kind::IntegerValue(99)),
+        };
+        assert_eq!(proto_to_json(v).unwrap(), serde_json::json!(99));
+    }
+
+    #[test]
+    fn test_proto_to_json_double() {
+        let v = Value {
+            kind: Some(Kind::DoubleValue(2.718)),
+        };
+        assert_eq!(proto_to_json(v).unwrap(), serde_json::json!(2.718));
+    }
+
+    #[test]
+    fn test_proto_to_json_nan_double_fails() {
+        let v = Value {
+            kind: Some(Kind::DoubleValue(f64::NAN)),
+        };
+        assert!(proto_to_json(v).is_err());
+    }
+
+    #[test]
+    fn test_roundtrip_json_proto_json() {
+        let original = serde_json::json!({
+            "name": "test",
+            "count": 42,
+            "tags": ["a", "b"],
+            "nested": {"x": 1.5}
+        });
+        let proto = json_to_proto(original.clone());
+        let back = proto_to_json(proto).unwrap();
+        assert_eq!(original, back);
+    }
+
+    #[test]
+    fn test_json_path_from_proto_valid() {
+        let result = json_path_from_proto("field.nested");
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_json_path_from_proto_empty() {
+        let result = json_path_from_proto("");
+        assert!(result.is_err());
+    }
 }

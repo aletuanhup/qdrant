@@ -117,13 +117,21 @@ pub fn convert_to_reqwest_headers(
     let mut headers = reqwest::header::HeaderMap::new();
 
     for (k, v) in api_keys {
-        let k = reqwest::header::HeaderName::from_str(k).ok();
-        let v = reqwest::header::HeaderValue::from_str(v).ok();
-        if let Some(k) = k
-            && let Some(v) = v
-        {
-            headers.insert(k, v);
-        }
+        let header_name = match reqwest::header::HeaderName::from_str(k) {
+            Ok(name) => name,
+            Err(err) => {
+                log::warn!("Skipping invalid inference API key header name '{k}': {err}");
+                continue;
+            }
+        };
+        let header_value = match reqwest::header::HeaderValue::from_str(v) {
+            Ok(value) => value,
+            Err(err) => {
+                log::warn!("Skipping invalid inference API key header value for '{k}': {err}");
+                continue;
+            }
+        };
+        headers.insert(header_name, header_value);
     }
 
     headers

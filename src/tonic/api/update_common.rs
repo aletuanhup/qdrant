@@ -96,7 +96,11 @@ fn grpc_update_mode_to_rest(mode: i32) -> api::rest::schema::UpdateMode {
     match api::grpc::qdrant::UpdateMode::try_from(mode) {
         Ok(api::grpc::qdrant::UpdateMode::InsertOnly) => api::rest::schema::UpdateMode::InsertOnly,
         Ok(api::grpc::qdrant::UpdateMode::UpdateOnly) => api::rest::schema::UpdateMode::UpdateOnly,
-        Ok(api::grpc::qdrant::UpdateMode::Upsert) | Err(_) => api::rest::schema::UpdateMode::Upsert,
+        Ok(api::grpc::qdrant::UpdateMode::Upsert) => api::rest::schema::UpdateMode::Upsert,
+        Err(_) => {
+            log::warn!("Unknown gRPC update mode value {mode}, defaulting to Upsert");
+            api::rest::schema::UpdateMode::Upsert
+        }
     }
 }
 
@@ -936,9 +940,15 @@ fn convert_field_type(
     field_type: Option<i32>,
     field_index_params: Option<PayloadIndexParams>,
 ) -> Result<Option<PayloadFieldSchema>, Status> {
-    let field_type_parsed = field_type
-        .map(|x| FieldType::try_from(x).ok())
-        .ok_or_else(|| Status::invalid_argument("cannot convert field_type"))?;
+    let field_type_parsed = match field_type {
+        Some(x) => Some(
+            FieldType::try_from(x)
+                .map_err(|_| Status::invalid_argument(format!("unknown field_type value: {x}")))?,
+        ),
+        None => {
+            return Err(Status::invalid_argument("cannot convert field_type"));
+        }
+    };
 
     let field_schema = match (field_type_parsed, field_index_params) {
         (

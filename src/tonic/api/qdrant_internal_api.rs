@@ -175,7 +175,13 @@ impl QdrantInternal for QdrantInternalService {
 
         let entries: Vec<String> = entries
             .iter()
-            .filter_map(|e| serde_json::to_string(e).ok())
+            .filter_map(|e| match serde_json::to_string(e) {
+                Ok(s) => Some(s),
+                Err(err) => {
+                    log::warn!("Failed to serialize audit log entry, skipping: {err}");
+                    None
+                }
+            })
             .collect();
 
         Ok(Response::new(GetAuditLogResponse { entries }))

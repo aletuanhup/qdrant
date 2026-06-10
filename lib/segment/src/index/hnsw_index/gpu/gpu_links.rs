@@ -6,8 +6,7 @@ use common::types::PointOffsetType;
 use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout};
 
 use super::shader_builder::ShaderBuilderParameters;
-use crate::common::check_stopped;
-use crate::common::operation_error::{OperationError, OperationResult};
+use crate::common::operation_error::{OperationError, OperationResult, check_process_stopped};
 use crate::index::hnsw_index::gpu::GPU_TIMEOUT;
 use crate::index::hnsw_index::graph_layers::GraphLayersBase;
 use crate::index::hnsw_index::graph_layers_builder::GraphLayersBuilder;
@@ -193,7 +192,7 @@ impl GpuLinks {
             .collect();
 
         for points_slice in points.chunks(self.max_patched_points) {
-            check_stopped(stopped)?;
+            check_process_stopped(stopped)?;
 
             for &point_id in points_slice {
                 let links = graph_layers_builder.links_layers()[point_id][level].read();
@@ -234,7 +233,7 @@ impl GpuLinks {
             .collect::<Vec<_>>();
 
         for chunk_index in 0..points.len().div_ceil(self.max_patched_points) {
-            check_stopped(stopped)?;
+            check_process_stopped(stopped)?;
 
             let start = chunk_index * self.max_patched_points;
             let end = (start + self.max_patched_points).min(points.len());

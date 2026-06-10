@@ -2,7 +2,7 @@ use std::sync::atomic::AtomicBool;
 
 use common::types::PointOffsetType;
 
-use crate::common::check_stopped;
+use crate::common::operation_error::check_process_stopped;
 use crate::common::operation_error::OperationResult;
 use crate::index::hnsw_index::gpu::batched_points::BatchedPoints;
 use crate::index::hnsw_index::gpu::create_graph_layers_builder;
@@ -52,7 +52,7 @@ pub fn build_hnsw_on_gpu<'a, 'b>(
     let mut cpu_linked_points_count = 0;
     for batch in batched_points.iter_batches(0) {
         for point in batch.points {
-            check_stopped(stopped)?;
+            check_process_stopped(stopped)?;
             let points_scorer = points_scorer_builder(point.point_id)?;
             graph_layers_builder.link_new_point(point.point_id, points_scorer);
             cpu_linked_points_count += 1;

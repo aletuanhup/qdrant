@@ -2,8 +2,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use parking_lot::RwLockReadGuard;
-use segment::common::check_stopped;
-use segment::common::operation_error::{OperationError, OperationResult};
+use segment::common::operation_error::{OperationError, OperationResult, check_process_stopped};
 use segment::entry::ReadSegmentEntry;
 use segment::types::PointIdType;
 
@@ -31,7 +30,7 @@ impl SegmentHolder {
                 .copied()
                 .filter(|id| read_segment.has_point(*id))
                 .collect();
-            check_stopped(is_stopped)?;
+            check_process_stopped(is_stopped)?;
             if !segment_point_ids.is_empty() {
                 read_points += f(&segment_point_ids, &read_segment)?;
             }

@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use itertools::Itertools;
@@ -7,11 +7,11 @@ use segment::common::operation_time_statistics::OperationDurationsAggregator;
 use segment::entry::ReadSegmentEntry as _;
 use segment::types::HnswGlobalConfig;
 
+use segment::common::BYTES_IN_KB;
+
 use super::config::SegmentOptimizerConfig;
 use super::segment_optimizer::{OptimizationPlanner, SegmentOptimizer};
 use crate::operations::optimization::OptimizerThresholds;
-
-const BYTES_IN_KB: usize = 1024;
 
 /// Optimizer that tries to reduce number of segments until it fits configured
 /// value.
@@ -88,25 +88,7 @@ impl SegmentOptimizer for MergeOptimizer {
         "merge"
     }
 
-    fn segments_path(&self) -> &Path {
-        self.segments_path.as_path()
-    }
-
-    fn temp_path(&self) -> &Path {
-        self.temp_path.as_path()
-    }
-
-    fn segment_optimizer_config(&self) -> &SegmentOptimizerConfig {
-        &self.segment_optimizer_config
-    }
-
-    fn hnsw_global_config(&self) -> &HnswGlobalConfig {
-        &self.hnsw_global_config
-    }
-
-    fn threshold_config(&self) -> &OptimizerThresholds {
-        &self.thresholds_config
-    }
+    super::segment_optimizer::impl_common_optimizer_methods!();
 
     fn plan_optimizations(&self, planner: &mut OptimizationPlanner) {
         let mut candidates = planner
@@ -160,7 +142,4 @@ impl SegmentOptimizer for MergeOptimizer {
         }
     }
 
-    fn get_telemetry_counter(&self) -> &Mutex<OperationDurationsAggregator> {
-        &self.telemetry_durations_aggregator
-    }
 }

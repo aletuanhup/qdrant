@@ -4,7 +4,7 @@ use common::types::PointOffsetType;
 
 use super::batched_points::{Batch, BatchedPoints};
 use super::gpu_insert_context::GpuInsertContext;
-use crate::common::check_stopped;
+use crate::common::operation_error::check_process_stopped;
 use crate::common::operation_error::OperationResult;
 use crate::index::hnsw_index::gpu::gpu_insert_context::GpuRequest;
 
@@ -19,7 +19,7 @@ pub fn build_level_on_gpu(
     let mut prev_batch = None;
 
     for batch in batched_points.iter_batches(skip_count) {
-        check_stopped(stopped)?;
+        check_process_stopped(stopped)?;
 
         if level > batch.level {
             gpu_batched_update_entries(gpu_search_context, &batch, prev_batch.as_ref())?;

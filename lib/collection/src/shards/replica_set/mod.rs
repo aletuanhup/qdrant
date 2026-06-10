@@ -1289,9 +1289,7 @@ impl ShardReplicaSet {
     pub(crate) async fn shard_recovery_point(&self) -> CollectionResult<RecoveryPoint> {
         let local_shard = self.local.read().await;
         let Some(local_shard) = local_shard.as_ref() else {
-            return Err(CollectionError::NotFound {
-                what: "Peer does not have local shard".into(),
-            });
+            return Err(local_shard_not_found_error());
         };
 
         local_shard.shard_recovery_point().await
@@ -1304,9 +1302,7 @@ impl ShardReplicaSet {
     ) -> CollectionResult<()> {
         let local_shard = self.local.read().await;
         let Some(local_shard) = local_shard.as_ref() else {
-            return Err(CollectionError::NotFound {
-                what: "Peer does not have local shard".into(),
-            });
+            return Err(local_shard_not_found_error());
         };
 
         local_shard.update_cutoff(cutoff).await
@@ -1320,9 +1316,7 @@ impl ShardReplicaSet {
         let local = self.local.read().await;
 
         let Some(local) = local.as_ref() else {
-            return Err(CollectionError::NotFound {
-                what: "Peer does not have local shard".into(),
-            });
+            return Err(local_shard_not_found_error());
         };
 
         local.get_wal_entries(count).await
@@ -1542,6 +1536,12 @@ impl ShardReplicaSet {
             );
         }
         Ok(removed_records_count)
+    }
+}
+
+fn local_shard_not_found_error() -> CollectionError {
+    CollectionError::NotFound {
+        what: "Peer does not have local shard".into(),
     }
 }
 
